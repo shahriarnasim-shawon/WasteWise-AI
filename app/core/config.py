@@ -62,6 +62,11 @@ class Settings(BaseSettings):
     MAX_FPS_INFERENCE: float = 2.5
     STORE_IMAGES_DEFAULT: bool = False  # Privacy: discard raw images by default
     IMAGE_RETENTION_HOURS: int = 24
+
+    # Edge / Offline Outbox Sync
+    CLOUD_SYNC_URL: Optional[str] = os.getenv("CLOUD_SYNC_URL") or None
+    SYNC_BATCH_SIZE: int = int(os.getenv("SYNC_BATCH_SIZE", "25"))
+    SYNC_INTERVAL_SECONDS: float = float(os.getenv("SYNC_INTERVAL_SECONDS", "10.0"))
     
     # Station configuration
     STATION_IDS: List[str] = ["station-dish-return-1", "station-dish-return-2", "station-kitchen-prep"]

@@ -7,7 +7,8 @@ Safely handles container paths and provides resilient fallbacks for cloud deploy
 from pathlib import Path
 import os
 import re
-from sqlalchemy import create_engine
+import uuid
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, declarative_base
 from app.core.config import settings
 
@@ -75,11 +76,34 @@ def get_db():
         db.close()
 
 
+def _ensure_outbox_columns(target_engine):
+    """Idempotently adds outbox columns (event_id, synced) to existing SQLite tables."""
+    if not str(target_engine.url).startswith("sqlite"):
+        return
+    with target_engine.begin() as conn:
+        cols = {row[1] for row in conn.execute(text("PRAGMA table_info(waste_events)"))}
+        if not cols:
+            return
+        if "event_id" not in cols:
+            conn.execute(text("ALTER TABLE waste_events ADD COLUMN event_id VARCHAR(64)"))
+            rows = conn.execute(text("SELECT id FROM waste_events WHERE event_id IS NULL")).fetchall()
+            for (row_id,) in rows:
+                conn.execute(
+                    text("UPDATE waste_events SET event_id = :eid WHERE id = :rid"),
+                    {"eid": str(uuid.uuid4()), "rid": row_id},
+                )
+            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_waste_events_event_id ON waste_events (event_id)"))
+        if "synced" not in cols:
+            conn.execute(text("ALTER TABLE waste_events ADD COLUMN synced BOOLEAN NOT NULL DEFAULT 0"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_waste_events_synced ON waste_events (synced)"))
+
+
 def init_db():
     """Initializes all tables in the database with failover protection."""
     global engine, SessionLocal, db_url
     try:
         Base.metadata.create_all(bind=engine)
+        _ensure_outbox_columns(engine)
     except Exception as e:
         print(f"[WasteWise-AI] Database init failed with {db_url} ({e}). Retrying with /tmp fallback...")
         tmp_url = "sqlite:////tmp/wastewise.db"
@@ -87,4 +111,5 @@ def init_db():
         engine = create_engine(tmp_url, connect_args={"check_same_thread": False})
         SessionLocal.configure(bind=engine)
         Base.metadata.create_all(bind=engine)
+        _ensure_outbox_columns(engine)
         print("[WasteWise-AI] Resilient database initialized at /tmp/wastewise.db successfully.")

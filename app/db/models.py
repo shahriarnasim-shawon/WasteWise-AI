@@ -5,6 +5,7 @@ discount offers, waste manifests, and agent rationale logs.
 """
 
 from datetime import datetime
+import uuid
 from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, Text, ForeignKey, Index
 from sqlalchemy.orm import relationship
 from app.db.session import Base
@@ -15,6 +16,7 @@ class WasteEvent(Base):
     __tablename__ = "waste_events"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    event_id = Column(String(64), unique=True, index=True, nullable=False, default=lambda: str(uuid.uuid4()))
     timestamp = Column(DateTime, default=datetime.utcnow, index=True)
     station_id = Column(String(64), default="station-dish-return-1", index=True)
     meal_period = Column(String(32), default="lunch", index=True)  # breakfast, lunch, snacks, dinner
@@ -28,6 +30,7 @@ class WasteEvent(Base):
     waste_category = Column(String(32), default="general")  # edible_surplus, animal_feed, compost, general
     image_ref = Column(String(255), nullable=True)
     is_mock = Column(Boolean, default=True)
+    synced = Column(Boolean, default=False, index=True, nullable=False)
 
 
 class InventoryItem(Base):
