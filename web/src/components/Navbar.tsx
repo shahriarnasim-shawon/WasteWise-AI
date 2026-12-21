@@ -3,7 +3,7 @@ import { translations } from '../i18n';
 import { Language, ModelStatus } from '../types';
 import { 
   Camera, BarChart3, PieChart, Cpu, 
-  Trash2, Sliders, Layers, Settings, Play, Globe
+  Trash2, Sliders, Layers, Settings, Play, Globe, Wifi, WifiOff
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -14,6 +14,8 @@ interface NavbarProps {
   isDemoActive: boolean;
   toggleDemo: () => void;
   modelStatus: ModelStatus | null;
+  isOnline: boolean;
+  unsyncedCount: number;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -24,6 +26,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   isDemoActive,
   toggleDemo,
   modelStatus,
+  isOnline,
+  unsyncedCount,
 }) => {
   const t = translations[lang];
 
@@ -58,8 +62,27 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           </div>
 
-          {/* Model Status Pill & Demo Trigger */}
+          {/* Connectivity Chip, Model Status Pill & Demo Trigger */}
           <div className="flex items-center space-x-2">
+            {/* Connectivity & Outbox Chip */}
+            <div
+              className={`text-xs px-2 py-0.5 rounded border flex items-center space-x-1.5 font-mono ${
+                isOnline
+                  ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
+                  : 'bg-amber-50 text-amber-900 border-amber-300'
+              }`}
+              title={`Connection: ${isOnline ? 'Online' : 'Offline'} | Outbox: ${unsyncedCount} unsynced events`}
+            >
+              {isOnline ? (
+                <Wifi className="w-3 h-3 text-emerald-700" />
+              ) : (
+                <WifiOff className="w-3 h-3 text-amber-700" />
+              )}
+              <span>{isOnline ? t.online : t.offline}</span>
+              <span className="text-zinc-400">•</span>
+              <span className="tabular-nums">{unsyncedCount} {t.unsynced}</span>
+            </div>
+
             {modelStatus && (
               <div 
                 className={`text-xs px-2 py-0.5 rounded border flex items-center space-x-1.5 ${

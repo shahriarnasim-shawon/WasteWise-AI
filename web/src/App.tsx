@@ -17,6 +17,10 @@ export const App: React.FC = () => {
   const [isDemoActive, setIsDemoActive] = useState<boolean>(false);
   const [activeReplayIndex, setActiveReplayIndex] = useState<number>(0);
   const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [unsyncedCount, setUnsyncedCount] = useState<number>(0);
 
   // Check URL query parameters for ?demo=1 on initial load
   useEffect(() => {
@@ -34,6 +38,58 @@ export const App: React.FC = () => {
       .catch(console.error);
   }, []);
 
+  // Connectivity detection via navigator.onLine + periodic /healthz ping & outbox count
+  useEffect(() => {
+    let mounted = true;
+
+    const checkConnectivity = async () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (mounted) setIsOnline(false);
+        return;
+      }
+
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 3000);
+      try {
+        const res = await fetch('/healthz', { cache: 'no-store', signal: controller.signal });
+        if (mounted) setIsOnline(res.ok);
+
+        if (res.ok) {
+          const syncRes = await fetch('/api/sync/status', { cache: 'no-store' });
+          if (syncRes.ok && mounted) {
+            const syncData = await syncRes.json();
+            if (typeof syncData.unsynced_count === 'number') {
+              setUnsyncedCount(syncData.unsynced_count);
+            }
+          }
+        }
+      } catch {
+        if (mounted) setIsOnline(false);
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+    };
+
+    const handleOnline = () => {
+      checkConnectivity();
+    };
+    const handleOffline = () => {
+      if (mounted) setIsOnline(false);
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    checkConnectivity();
+    const interval = window.setInterval(checkConnectivity, 10000);
+
+    return () => {
+      mounted = false;
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.clearInterval(interval);
+    };
+  }, []);
+
   // Live WebSocket Connection for background events
   useEffect(() => {
     let ws: WebSocket | null = null;
@@ -47,7 +103,15 @@ export const App: React.FC = () => {
           const msg = JSON.parse(event.data);
           // Heartbeat or event notification
           if (msg.type === 'new_scan') {
-            // Live scan received
+            // Live scan received - refresh outbox count
+            fetch('/api/sync/status', { cache: 'no-store' })
+              .then(r => (r.ok ? r.json() : null))
+              .then(d => {
+                if (d && typeof d.unsynced_count === 'number') {
+                  setUnsyncedCount(d.unsynced_count);
+                }
+              })
+              .catch(() => {});
           }
         } catch (e) {
           // Ignore parse errors
@@ -103,6 +167,8 @@ export const App: React.FC = () => {
         isDemoActive={isDemoActive}
         toggleDemo={() => setIsDemoActive(!isDemoActive)}
         modelStatus={modelStatus}
+        isOnline={isOnline}
+        unsyncedCount={unsyncedCount}
       />
 
       {/* Main Page Content */}

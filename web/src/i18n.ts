@@ -51,6 +51,11 @@ export const translations = {
 
     // BDT currency
     currency: "৳",
+
+    // Edge / Offline
+    online: "Online",
+    offline: "Offline",
+    unsynced: "unsynced",
   },
   bn: {
     app_title: "ওয়েস্টওয়াইজ এআই",
@@ -102,6 +107,11 @@ export const translations = {
 
     // BDT currency
     currency: "৳",
+
+    // Edge / Offline
+    online: "অনলাইন",
+    offline: "অফলাইন",
+    unsynced: "অসিঙ্কড",
   }
 };
 
