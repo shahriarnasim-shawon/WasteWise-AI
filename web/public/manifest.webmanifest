@@ -1,0 +1,17 @@
+{
+  "name": "WasteWiseAI",
+  "short_name": "WasteWiseAI",
+  "description": "Edge-ready canteen food waste monitoring and inventory platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbfbfa",
+  "theme_color": "#1e3a2b",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
