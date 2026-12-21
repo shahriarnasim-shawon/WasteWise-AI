@@ -210,6 +210,58 @@ WasteWiseAI includes a production-ready `Dockerfile` and `render.yaml` blueprint
 
 ---
 
+## Edge deployment
+
+WasteWiseAI can run completely offline on a canteen laptop or Raspberry Pi (ARM64 / Linux) with zero internet access. The frontend bundles all styles and icons locally, registers a PWA service worker (`sw.js`) to cache the app shell, and queues scan events in the local SQLite outbox (`synced = false`) until a cloud endpoint becomes reachable.
+
+### 1. Running Offline on a Laptop or Raspberry Pi
+1. Build the static frontend once (while connected, or pre-built in `web/dist/`):
+   ```bash
+   cd web && npm install && npm run build && cd ..
+   ```
+2. Start the server bound to all local network interfaces (`0.0.0.0`):
+   ```bash
+   PYTHONPATH=. .venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+   ```
+3. Optional Cloud Outbox Sync: When internet is intermittently available, set `CLOUD_SYNC_URL` to your cloud instance's ingest endpoint:
+   ```bash
+   export CLOUD_SYNC_URL="https://your-service.onrender.com/api/sync/ingest"
+   ```
+   A background worker batches unsynced events with exponential backoff and idempotent `event_id` deduplication—so dropped connections never lose or duplicate records.
+
+### 2. Connecting a Tablet Over the Local Network (LAN)
+1. Connect both the edge host (laptop/Raspberry Pi) and the canteen tablet/phone to the same local Wi-Fi router or hotspot.
+2. Find the host's LAN IP address:
+   - **macOS**: `ipconfig getifaddr en0`
+   - **Linux / Raspberry Pi**: `hostname -I`
+3. Open `http://<EDGE_HOST_IP>:8000` on the tablet browser for dashboards, analytics, and image uploads.
+
+### 3. HTTPS / `mkcert` Requirement for Phone & Tablet Cameras
+Modern browsers block `navigator.mediaDevices.getUserMedia()` on non-`localhost` plain HTTP origins (`http://192.168.x.x:8000`). To use a **phone or tablet camera** over the local network, serve the edge node over HTTPS using `mkcert`:
+1. Install `mkcert` on the host machine and generate a local CA + certificate for your LAN IP:
+   ```bash
+   mkcert -install
+   mkcert 192.168.1.50 localhost 127.0.0.1
+   ```
+   *(Replace `192.168.1.50` with your edge host's LAN IP.)*
+2. Install the `mkcert` root CA (`mkcert -CAROOT` → `rootCA.pem`) on the phone/tablet so the browser trusts the local certificate.
+3. Launch Uvicorn with TLS enabled:
+   ```bash
+   PYTHONPATH=. .venv/bin/python -m uvicorn app.main:app \
+     --host 0.0.0.0 --port 8443 \
+     --ssl-keyfile 192.168.1.50+2-key.pem \
+     --ssl-certfile 192.168.1.50+2.pem
+   ```
+4. Open `https://192.168.1.50:8443` on the tablet/phone — live webcam scanning and PWA installation will now work with zero internet.
+
+### 4. Benchmarking Edge CPU Latency
+Measure local ONNX Runtime p50/p95 latency and throughput:
+```bash
+PYTHONPATH=. .venv/bin/python scripts/benchmark_inference.py --frames 50
+```
+
+---
+
 ## Simulation Proof (≥ 30% Waste Reduction)
 
 The simulation engine implements transparent, reproducible mathematical policies without hardcoded or faked figures:
